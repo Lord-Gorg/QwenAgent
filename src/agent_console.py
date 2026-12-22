@@ -1,3 +1,4 @@
+import ctypes.wintypes
 import ctypes
 import os
 import subprocess
@@ -98,11 +99,12 @@ def capture_som_screen():
             if w > 10 and h > 10 and control.ControlTypeName in [
                 "ButtonControl",
                 "EditControl",
-                "DocumentControl",  # <-- Добавь эту строчку для Блокнота и Word!
+                "DocumentControl",
                 "MenuItemControl",
                 "ListItemControl",
                 "DataItemControl",
                 "TabItemControl",
+                "TreeItemControl",  # <-- Левая панель навигации и диски в Проводнике!
             ]:
                 cx = int((rect.left + rect.right) / 2)
                 cy = int((rect.top + rect.bottom) / 2)
@@ -414,20 +416,31 @@ def close_window(app_name: str = "") -> str:
 def type_text(text: str) -> str:
     """
     Вводит любой текст (на русском или английском языке), цифры или символы с клавиатуры в активное окно.
-    Перед вводом текста в Блокнот или Word убедись, что ты кликнул по текстовому полю [ID].
     Пример: type_text('Привет мир') или type_text('2+2=')
     """
     ok, msg = check_approval(f"Ввод текста: '{text}'")
     if not ok:
         return msg
 
+    # Кликаем в центр активного окна, чтобы гарантированно поставить курсор внутрь Блокнота/Word
+    try:
+        hwnd = ctypes.windll.user32.GetForegroundWindow()
+        rect = ctypes.wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        cx = int((rect.left + rect.right) / 2)
+        cy = int((rect.top + rect.bottom) / 2)
+        pyautogui.click(cx, cy)
+        time.sleep(0.2)
+    except Exception:
+        pass
+
     if text.isascii():
         pyautogui.write(text, interval=0.05)
     else:
         pyperclip.copy(text)
         time.sleep(0.2)
-        pyautogui.hotkey("ctrl", "v")
-
+        # Shift+Insert работает на 100% независимо от русской или английской раскладки!
+        pyautogui.hotkey("shift", "insert")
     time.sleep(0.3)
     return f"Текст '{text}' успешно введен."
 
@@ -493,10 +506,12 @@ def main():
     minimize_vscode()
 
     qwen_llm = LLM(
-        model="ollama/qwen2.5vl:7b",
-        base_url="http://localhost:11434",
-        extra_body={"options": {"num_ctx": 2048}},
+        model="openai/qwen2.5vl:7b",
+        base_url="http://localhost:11434/v1",
+        api_key="ollama",
+        extra_body={"options": {"num_ctx": 4096}},
     )
+
 
     all_tools = [
         look_at_screen,
