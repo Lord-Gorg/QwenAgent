@@ -17,7 +17,7 @@
 * **Core Architectural Invariants (Mandatory for AI/Developers):**
   1. **Privacy & Configurable Cloud Vision Toggle:** All screen captures, OCR, STT, TTS, and RAG operations execute locally by default. In Step 7, an explicit UI toggle (`ALLOW_CLOUD_VISION = False` by default) controls whether screenshots are sent to the cloud teacher model for direct GUI control/mentoring or strictly processed locally via `qwen2.5vl:7b`.
   2. **VRAM Ceiling Enforcement:** Do not load models larger than `6.2GB` simultaneously; rely on Ollama's automatic model swapping between `qwen2.5vl:7b`, `qwen2.5-coder:7b`, and `UI-TARS-7B`.
-  3. **Human-in-the-Loop (HITL) Safety:** A boolean guard (`REQUIRE_APPROVAL = True`) must intercept all physical GUI mutations, browser navigation, file deletions, and newly generated Python skills before execution.
+  3. **Human-in-the-Loop (HITL) Safety:** A boolean guard (`REQUIRE_APPROVAL = True`) must intercept all physical GUI mutations, browser navigation, window closures, file deletions, and newly generated Python skills before execution.
   4. **Interactive Deadlock Fallback:** If the agent fails to locate a target UI element, encounters unknown local abbreviations, or repeats a failed action twice, it must pause execution and invoke `@tool ask_user_for_help(problem_description: str)` to request human guidance.
   5. **Self-Updating Glossary & Workflow Playbooks (Cloud Teacher Distillation):** Unknown local terms, app aliases (`word -> winword`), and step-by-step UI operating instructions (e.g., how to launch and navigate Microsoft Word) are persisted into `knowledge/glossary.md` and `knowledge/playbooks.md` via `@tool save_knowledge`—either from user answers offline (Step 3) or automatically distilled by the cloud teacher model when online (Step 7) so the local model learns how to operate software autonomously.
   6. **Sliding Window Context Management:** To prevent context bloat and hallucinations in 7B/8B models, only the global goal, the last `2–3` execution log entries, and the latest single screenshot are passed per step.
@@ -49,8 +49,10 @@ To maximize reliability on 7B models, actions are exposed as discrete `@tool` fu
 * `look_at_screen(question: str)` — Captures screen, scans active window via `uiautomation` (`Set-of-Mark` yellow `[ID]` badges), saves debug image to `logs/last_som_view.png`, and queries `qwen2.5vl:7b` (`temperature=0.05`).
 * `open_app(app_name: str)` — Uses native Win32 `EnumWindows` to find existing visible windows (`calc`, `notepad`, `chrome`, `explorer`) and brings them to focus (`SW_RESTORE` + `SetForegroundWindow`), or launches `os.startfile()` if not running.
 * `open_new_window(app_name: str)` — Forces a brand-new application window (e.g., `chrome --new-window`).
+* `close_window(app_name: str = "")` — Closes a specific application window via Win32 `WM_CLOSE` (`0x0010`) or closes the active foreground window via `alt+f4` if `app_name` is empty.
 * `open_url(url_or_query: str)` — Opens direct URLs or Google search queries via `webbrowser.open()`.
 * `click_element(element_id: int)` — Moves cursor (`duration=0.4`) and clicks the exact center of the numbered `[ID]` element from `ui_elements_map`.
+* `double_click_element(element_id: int)` — Double-clicks the center of the numbered `[ID]` element (for desktop icons, folders, and files).
 * `click_text(target_text: str)` — Scans screen via local `RapidOCR`, calculates bounding box center for matching text (`confidence > 0.5`), and clicks it.
 * `double_click_coords(x: int, y: int)` — Double-clicks raw pixel coordinates.
 * `type_text(text: str)` — Types ASCII text via `pyautogui.write()` or pastes Unicode/Cyrillic strings via `pyperclip` + `ctrl+v`.
@@ -67,6 +69,6 @@ To maximize reliability on 7B models, actions are exposed as discrete `@tool` fu
 ### Completed Milestone: Step 1 — Terminal Prototype (`DONE`)
 
 * **Deliverables:** `src/agent_console.py`, `src/__init__.py`, `task.txt`, `requirements.txt`, `.gitignore`.
-* **Scope:** Offline CLI loop (`Ollama + qwen2.5vl:7b + CrewAI + PyAutoGUI`), Windows DPI awareness, Set-of-Mark (`uiautomation`) + `RapidOCR` targeting, Win32 smart window management (`open_app`, `open_new_window`, `open_url`), HITL approval (`REQUIRE_APPROVAL`), Interactive Deadlock Fallback (`ask_user_for_help`), and session logging in `logs/`.
+* **Scope:** Offline CLI loop (`Ollama + qwen2.5vl:7b + CrewAI + PyAutoGUI`), Windows DPI awareness, Set-of-Mark (`uiautomation`) + `RapidOCR` targeting, Win32 smart window management (`open_app`, `open_new_window`, `close_window`, `open_url`), single/double click tools, HITL approval (`REQUIRE_APPROVAL`), Interactive Deadlock Fallback (`ask_user_for_help`), and session logging in `logs/`.
 
 **Overall Project Progress:** `1 / 8` steps completed *(Ready for Step 2: Basic Local Web Interface)*
