@@ -1,0 +1,8 @@
+crewai
+litellm
+pyautogui
+pillow
+openai
+pyperclip
+uiautomation
+rapidocr_onnxruntime
