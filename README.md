@@ -1,6 +1,6 @@
 # Local Autonomous Windows AI Assistant (Qwen + CrewAI)
 
-**Local Autonomous Windows AI Assistant** is a privacy-first multimodal AI workstation for Windows. It combines ultra-fast screen vision (Set-of-Mark + OCR), multi-agent task delegation, self-evolving Python skills, hybrid cloud-to-local orchestration with continuous knowledge distillation, and an isolated smart-speaker voice daemon.
+**Local Autonomous Windows AI Assistant** is a privacy-first multimodal AI workstation for Windows. It combines ultra-fast screen vision (Set-of-Mark + OCR), multi-agent task delegation, self-evolving Python skills, hybrid cloud-to-local orchestration with continuous knowledge & workflow distillation, and an isolated smart-speaker voice daemon.
 
 ## System & Architecture Overview
 
@@ -15,11 +15,11 @@
   * `qwen2.5-coder:7b` (~4.7 GB VRAM) — Specialized coding sub-agent (script generation, debugging, dynamic skill creation, and VS Code Zoo Code integration).
   * `UI-TARS-7B` (~4.7 GB VRAM, GGUF via Ollama) — Specialized GUI grounding sniper for icon-only visual targets without text labels.
 * **Core Architectural Invariants (Mandatory for AI/Developers):**
-  1. **Privacy & Offline-First Mode:** All screen captures, OCR, STT, TTS, and RAG operations execute locally. Optional cloud planner (Step 7) receives text-only tool schemas and observations, never raw screenshots.
+  1. **Privacy & Configurable Cloud Vision Toggle:** All screen captures, OCR, STT, TTS, and RAG operations execute locally by default. In Step 7, an explicit UI toggle (`ALLOW_CLOUD_VISION = False` by default) controls whether screenshots are sent to the cloud teacher model for direct GUI control/mentoring or strictly processed locally via `qwen2.5vl:7b`.
   2. **VRAM Ceiling Enforcement:** Do not load models larger than `6.2GB` simultaneously; rely on Ollama's automatic model swapping between `qwen2.5vl:7b`, `qwen2.5-coder:7b`, and `UI-TARS-7B`.
   3. **Human-in-the-Loop (HITL) Safety:** A boolean guard (`REQUIRE_APPROVAL = True`) must intercept all physical GUI mutations, browser navigation, file deletions, and newly generated Python skills before execution.
   4. **Interactive Deadlock Fallback:** If the agent fails to locate a target UI element, encounters unknown local abbreviations, or repeats a failed action twice, it must pause execution and invoke `@tool ask_user_for_help(problem_description: str)` to request human guidance.
-  5. **Self-Updating Glossary & Cloud Teacher Distillation:** Unknown local terms, app executable aliases (e.g., `word -> winword`), and URLs are persisted into `knowledge/glossary.md` via `@tool save_knowledge(term: str, definition: str)`—either from user answers in offline mode (Step 3) or automatically distilled by the cloud teacher model when online (Step 7).
+  5. **Self-Updating Glossary & Workflow Playbooks (Cloud Teacher Distillation):** Unknown local terms, app aliases (`word -> winword`), and step-by-step UI operating instructions (e.g., how to launch and navigate Microsoft Word) are persisted into `knowledge/glossary.md` and `knowledge/playbooks.md` via `@tool save_knowledge`—either from user answers offline (Step 3) or automatically distilled by the cloud teacher model when online (Step 7) so the local model learns how to operate software autonomously.
   6. **Sliding Window Context Management:** To prevent context bloat and hallucinations in 7B/8B models, only the global goal, the last `2–3` execution log entries, and the latest single screenshot are passed per step.
   7. **Concurrency & Audio Mutex (`agent.lock`):** When the Web UI or GUI Agent is actively executing a task, a lock state (`agent.lock`) must be active. If triggered by Wake Word during this state, the background smart-speaker daemon (`voice_daemon.py`) must not interrupt the cursor or VRAM, replying via external speaker TTS: *"Секунду, я сейчас занят задачей на экране"*.
   8. **Windows DPI & Coordinate Scaling:** Process DPI awareness must be forced (`ctypes.windll.shcore.SetProcessDpiAwareness(2)`) **strictly before** importing `pyautogui`.
